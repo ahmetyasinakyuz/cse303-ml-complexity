@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+.DS_Store
+data/
+.codecarbon.config
+results/.*.tmp
+results/.run.lock
+CSE303_BYM303_MEK351_2026_2027_AI_Algoritmalari_Proje_Foyu_TR.pdf
