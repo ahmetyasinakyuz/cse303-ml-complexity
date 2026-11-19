@@ -1,0 +1,7 @@
+{
+  "allocated_mib": 32,
+  "sample_interval_seconds": 0.005,
+  "baseline_rss_mib": 35.8125,
+  "peak_rss_mib": 67.84375,
+  "observed_increase_mib": 32.03125
+}

@@ -17,7 +17,7 @@ def index_digest(indices):
 
 def run_one(config, name, seed, percent, resources):
     X, y = load_data()
-    train, test = split_indices(y, seed, percent)
+    train, test = split_indices(y, seed, percent, X=X)
     X_train, y_train = X[train], y[train]
     X_test, y_test = X[test], y[test]
     del X, y

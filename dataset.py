@@ -10,7 +10,6 @@ from urllib.request import urlopen
 
 import numpy as np
 from scipy.io import arff
-from sklearn.model_selection import train_test_split
 
 
 ROOT = Path(__file__).resolve().parent
@@ -116,25 +115,61 @@ def prepare_data():
     return profile
 
 
-def split_indices(y, seed, percent):
-    """Reserve a stratified test set and select a nested fraction of the training pool."""
+def _take_groups(ordered, sizes, target_rows):
+    """Pick whole groups in seeded order, skipping one if it exceeds the quota."""
+    chosen = np.zeros(len(ordered), dtype=bool)
+    remaining = target_rows
+    for position, group in enumerate(ordered):
+        if remaining == 0:
+            break
+        if sizes[group] <= remaining:
+            chosen[position] = True
+            remaining -= sizes[group]
+    return ordered[chosen], ordered[~chosen]
+
+
+def split_indices(y, seed, percent, *, X=None):
+    """Split complete feature-vector groups into a holdout and nested training sets.
+
+    With no X, resolve the original three-argument API against the pinned dataset.
+    Supply X explicitly when splitting other rows so their features define the groups.
+    """
     if percent not in (20, 40, 60, 80, 100):
         raise ValueError("percent must be one of 20, 40, 60, 80 or 100")
-    pool, test = train_test_split(
-        np.arange(len(y)), test_size=0.2, stratify=y, random_state=seed
-    )
-    if percent == 100:
-        return pool, test
+    if X is None:
+        X, source_y = load_data()
+        if not np.array_equal(source_y, y):
+            raise ValueError("Supply X with y when splitting data outside the source row order")
+    y = np.asarray(y)
+    if np.ndim(X) != 2 or y.ndim != 1 or len(X) != len(y):
+        raise ValueError("X must be a feature matrix with one row per label")
 
-    # The pool is already shuffled. The first k members of each class therefore
-    # form a reproducible random sample nested in the sample at the next size.
-    gamma = y[pool] == "g"
-    size = round(len(pool) * percent / 100)
-    n_gamma = round(size * int(gamma.sum()) / len(pool))
-    keep = np.zeros(len(pool), dtype=bool)
-    keep[np.flatnonzero(gamma)[:n_gamma]] = True
-    keep[np.flatnonzero(~gamma)[:size - n_gamma]] = True
-    return pool[keep], test
+    _, first, row_group, sizes = np.unique(
+        X, axis=0, return_index=True, return_inverse=True, return_counts=True
+    )
+    group_labels = y[first]
+    if not np.array_equal(group_labels[row_group], y):
+        raise ValueError("Identical feature vectors carry conflicting class labels")
+
+    rng = np.random.default_rng(seed)
+    # 0 denotes the holdout; 20..100 denote the first training size using a group.
+    first_percent = np.full(len(sizes), 100)
+    for label in np.unique(group_labels):
+        ordered = rng.permutation(np.flatnonzero(group_labels == label))
+        class_size = int(sizes[ordered].sum())
+        holdout, pool = _take_groups(ordered, sizes, round(class_size * 0.2))
+        first_percent[holdout] = 0
+        pool_size = int(sizes[pool].sum())
+        allocated = 0
+        for fraction in (20, 40, 60, 80):
+            target = round(pool_size * fraction / 100)
+            chosen, pool = _take_groups(pool, sizes, target - allocated)
+            first_percent[chosen] = fraction
+            allocated += int(sizes[chosen].sum())
+
+    order = rng.permutation(len(y))
+    row_percent = first_percent[row_group[order]]
+    return order[(row_percent > 0) & (row_percent <= percent)], order[row_percent == 0]
 
 
 if __name__ == "__main__":

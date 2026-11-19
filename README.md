@@ -17,7 +17,7 @@ Bu bilgisayarda `.venv` hazır. Yeni bir terminal açtığında `source .venv/bi
 
 **İlk kontrol.** [Veri profilinde](results/dataset_profile.json) 19.020 kayıt, 10 sayısal özellik, 12.332 gama olayı (`g`), 6.688 hadron olayı (`h`) ve sıfır eksik değer görmelisin. Veri, Monte Carlo benzetimiyle üretilmiş teleskop olaylarından oluşur. Model, her olayın sayısal görüntü özelliklerinden gama sinyali olup olmadığını tahmin eder. OpenML dosyasındaki `class:` hedef sütunudur. Kayıt kimliği `ID` girdilerden çıkarılır. İndirme sırasında sabitlenen MD5 özeti kontrol edilir. [OpenML veri seti 1120, sürüm 1](https://www.openml.org/d/1120) · [UCI veri açıklaması](https://archive.ics.uci.edu/dataset/159/magic+gamma+telescope)
 
-Her tekrar sınıf oranını koruyan bir %80 eğitim / %20 test bölmesiyle başlar. Tohumlar 42, 43, 44, 45 ve 46’dır. Aynı tohumda üç model ve beş eğitim büyüklüğü **aynı 3.804 test olayını** kullanır. Bir sonraki tohumda yeni bir bölme oluşturulur. Her sınıftan seçilen eğitim örnekleri iç içedir, dolayısıyla küçük kümedeki her olay büyük kümede de bulunur.
+Her tekrar sınıf oranını koruyan bir %80 eğitim / %20 test bölmesiyle başlar. On özellikte birebir eşit kayıtlar aynı grupta tutulur. Veride 18.905 farklı özellik vektörü ve ikişer kez geçen 115 vektör vardır. Her sınıfın grupları tohumla karıştırılır. Önce test, ardından iç içe eğitim altkümeleri sınıf başına gözlem sayısına göre bütün gruplardan seçilir. Böylece 19.020 kaydın tamamı korunur. Tohumlar 42, 43, 44, 45 ve 46’dır. Aynı tohumda üç model ve beş eğitim büyüklüğü **aynı 3.804 test olayını** kullanır. Her test kümesinde 2.466 gama ve 1.338 hadron vardır.
 
 | Eğitim havuzunun yüzdesi | Eğitim olayı | Test olayı |
 |---:|---:|---:|
@@ -56,7 +56,7 @@ Her tohumda üç model beş eğitim büyüklüğünde çalışır. Koşum sıras
 
 **Süre ve enerji.** Eğitim ve tahmin ayrı CodeCarbon oturumları kullanır. İki saniyeden kısa işler aynı ölçüm penceresinde tekrarlanır. Her eğitim çağrısı yeni bir model kurar. Her tahmin çağrısı aynı eğitilmiş modeli ve aynı test kümesini kullanır. Toplam süre ve enerji tamamlanan çağrı sayısına bölünür. Her konfigürasyon için beş deney tekrarı, beş ayrı bölme tohumuna karşılık gelir. Pencere içi çağrılar tek satırda birleştirilir. Farklı tohumların test kümeleri kısmen örtüşebilir. Beş satır arasındaki değişkenlik hem veri bölmesinin etkisini hem de ölçüm dalgalanmasını içerir. Metrik hesaplama, veri indirme ve modelin boyutunu ölçme zaman pencerelerinin dışındadır.
 
-Bu makinede CodeCarbon 3.3.2, Apple M4 için 20 W katalog değerini sürecin kullandığı toplam CPU kapasitesi oranıyla çarpar. RAM bileşeni, bu bellek aralığında yaklaşık 3 W alan bir modele dayanır. Ölçüm aralığı 1 saniye, PUE 1’dir. Dolayısıyla sonuçlar CPU ve RAM için **tahmini enerji tüketimidir**. Kısa pencerelerde izleyicinin ek yükü ve güç modelinin varsayımları önemlidir. GPU eğitimde veya tahminde kullanılmaz. [CodeCarbon yöntemi](https://docs.codecarbon.io/latest/explanation/methodology/) · [Sürüm 3.3.2 donanım kataloğu](https://github.com/mlco2/codecarbon/blob/v3.3.2/codecarbon/data/hardware/cpu_power.csv)
+Bu makinede CodeCarbon 3.3.2, Apple M4 için 20 W katalog değerini sürecin kullandığı toplam CPU kapasitesi oranıyla çarpar. Bu bellek aralığında RAM modeli 3 W kullanır. Her faz için `start_task` ve `stop_task` çağrılır. Güç izleme aralığı 1 saniyedir. Enerji her fazın kapanışında bir kez hesaplanır. PUE 1’dir. Sonuçlar CPU ve RAM için **tahmini enerji tüketimidir**. İki saniyelik pencerede az sayıda güç örneği alınır. İzleyicinin ek yükü ve güç modelinin varsayımları özellikle kısa çağrıların tahminini etkiler. GPU eğitimde veya tahminde kullanılmaz. [CodeCarbon yöntemi](https://docs.codecarbon.io/latest/explanation/methodology/) · [Sürüm 3.3.2 donanım kataloğu](https://github.com/mlco2/codecarbon/blob/v3.3.2/codecarbon/data/hardware/cpu_power.csv)
 
 **Bellek.** psutil her 5 ms’de Python sürecinin fiziksel bellekte tuttuğu alanı (RSS) örnekler. Başlangıç ve gözlenen tepe ayrı kaydedilir. Mutlak tepe Python’u, kütüphaneleri, bellekteki veriyi ve ilgili fazın çalışma alanını içerir. İki örnekleme anı arasındaki çok kısa artışlar kaçabilir. Çalıştırıcı, ölçümü bilinen 32 MiB büyüklüğünde bir bellek tahsisiyle sınar. [RAM kontrolü](results/ram_check.json) · [Donanım ve yazılım sürümleri](results/environment.json)
 
@@ -68,13 +68,26 @@ Bu makinede CodeCarbon 3.3.2, Apple M4 için 20 W katalog değerini sürecin kul
 | `*_energy_kwh` | Bir çağrıya düşen tahmini enerji, kWh. Wh’ye çevirmek için 1.000 ile çarpılır |
 | `*_batch_calls`, `*_batch_seconds`, `*_batch_energy_kwh` | Penceredeki çağrı sayısı, toplam işlem süresi ve toplam enerji tahmini |
 | `*_batch_cpu_energy_kwh`, `*_batch_ram_energy_kwh`, `*_batch_gpu_energy_kwh` | Pencere boyunca CodeCarbon’un bileşenlere atfettiği enerji, kWh |
-| `*_tracker_seconds`, `*_energy_method` | İzleyicinin açık kaldığı süre ve kullanılan yöntem |
+| `*_tracker_seconds`, `*_tracker_window_seconds` | CodeCarbon görev süresi ve görev başlatma/kapatma çağrılarını da kapsayan dış pencere, saniye |
+| `*_ram_power_w`, `*_energy_method` | CodeCarbon’un bildirdiği RAM model gücü (W) ve kullanılan enerji tahmin yöntemi |
 | `train_indices_sha256`, `test_indices_sha256` | Aynı örneklerin aynı sırayla kullanıldığını denetleyen indeks özetleri |
 | `model_pickle_bytes` | Eğitilmiş modelin ve varsa ölçekleyicisinin sıkıştırılmamış pickle boyutu, bayt |
 
-Yıldızlı sütunların her biri `train_` ve `inference_` önekiyle ayrı kaydedilir. Sonuçlar her koşumdan sonra diske yazılır. Kesinti olursa aynı komut aynı ortamda eksik satırlardan devam eder. `verify`, tüm birleşimlerin birer kez bulunduğunu, veri bölmelerini, hata matrisinden hesaplanan metrikleri ve faz ölçümlerini denetler. Mevcut sonuçları koruyarak yeni ölçümler almak için iki komutta da yeni bir klasör belirt.
+Yıldızlı sütunların her biri `train_` ve `inference_` önekiyle ayrı kaydedilir. Başarılı koşumdan sonra ham CSV ve özet güncellenir. İşçi veya ölçüm doğrulaması hata verirse çalıştırıcı durur. Çıktı klasöründeki `failures.jsonl` dosyasına UTC zaman damgası, model, tohum, eğitim yüzdesi, koşum türü, hata türü ve mesaj yazılır. Aynı komut aynı ortamda eksik koşumlardan devam eder. Başarılı tekrarlar önceki hata kayıtlarını korur.
+
+`verify`, beklenen her birleşimin bir kez bulunduğunu, eğitim ve testte ortak özellik grubu olmadığını, sabit test kümesini, hata matrisinden hesaplanan metrikleri ve iki fazın ölçümlerini denetler. Enerji kontrolü, bileşenlerin toplamını, çağrı sayısıyla normalizasyonu ve RAM model gücüyle tutarlı süre sınırlarını içerir. Özet dosyasının içeriği de ham satırlardan yeniden hesaplanır. Mevcut sonuçları koruyarak yeni ölçümler almak için iki komutta da yeni bir klasör belirt.
 
 ```sh
 python main.py run --output results/tekrar
 python main.py verify --output results/tekrar
 ```
+
+## 4. Tekrarlar arası istatistikler
+
+[İstatistik özeti](results/summary.csv) her model ve eğitim yüzdesi için geçerli tohum sayısını (`n`), beklenen sayıyı (`expected_n`), grup durumunu ve on metriğin ortalama / örnek standart sapma değerlerini içerir. `_std` sütunları beş tohum için 4’e bölen örnek varyansının kareköküdür. Her tohum istatistiğe bir kez katılır. Tam matriste her grupta `n=5` ve `status=complete` görülür.
+
+`python main.py summary` özeti mevcut ham CSV’den yeniden üretir. Eksik tohumlar, yinelenen veya geçersiz satırlar `issues` sütununda gösterilir. Böyle bir durumda komut tanıları dosyaya yazıp hata koduyla çıkar. Kısmi gruplarda ortalama ve sapma geçerli örneklere dayanır. İkiden az örnek olduğunda sapma alanı boş kalır.
+
+Eski satır bazlı bölmeyle alınan 75 ölçüm, baseline, ortam ve bellek kontrolü [önceki sonuç arşivinde](results/archive/before-group-split/) korunur. Arşiv manifestinde dosya özetleri ve kaynak Git sürümü yer alır. Eski CodeCarbon yöntemiyle iki KNN eğitim kaydı 3 W RAM modelini aşıyordu. Kontrollü testte periyodik enerji hesabı ile kapanış hesabı çakıştığında aynı zaman aralığı iki kez toplandı. Eski koşumlarda zamanlayıcının işlem izi bulunmadığı için bu iki kaydın kesin tetikleyicisi belirlenemedi.
+
+Regresyon testleri için `python -m unittest discover -s tests -v` komutunu kullan.

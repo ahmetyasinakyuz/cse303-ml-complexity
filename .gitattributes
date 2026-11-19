@@ -1,1 +1,2 @@
 *.csv text eol=lf
+results/archive/before-group-split/*.csv -text

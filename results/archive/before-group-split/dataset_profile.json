@@ -1,0 +1,114 @@
+{
+  "name": "MagicTelescope",
+  "openml_id": 1120,
+  "openml_version": 1,
+  "source_url": "https://www.openml.org/d/1120",
+  "download_urls": [
+    "https://data.openml.org/datasets/0000/1120/dataset_1120.arff",
+    "https://www.openml.org/data/v1/download/54003/MagicTelescope.arff"
+  ],
+  "raw_file_md5": "f6dee76810bd7211716fee7b2b0317cb",
+  "n_samples": 19020,
+  "n_features": 10,
+  "n_classes": 2,
+  "target": "class:",
+  "class_counts": {
+    "g": 12332,
+    "h": 6688
+  },
+  "class_descriptions": {
+    "g": "gamma (signal)",
+    "h": "hadron (background)"
+  },
+  "excluded_columns": {
+    "ID": "OpenML row identifier"
+  },
+  "feature_names": [
+    "fLength:",
+    "fWidth:",
+    "fSize:",
+    "fConc:",
+    "fConc1:",
+    "fAsym:",
+    "fM3Long:",
+    "fM3Trans:",
+    "fAlpha:",
+    "fDist:"
+  ],
+  "feature_type": "continuous numeric",
+  "missing_feature_values": 0,
+  "missing_target_values": 0,
+  "rows_with_missing_features": 0,
+  "features": {
+    "fLength:": {
+      "missing": 0,
+      "min": 4.2835,
+      "max": 334.177,
+      "mean": 53.25015392744479,
+      "sample_std": 42.36485494280281
+    },
+    "fWidth:": {
+      "missing": 0,
+      "min": 0.0,
+      "max": 256.382,
+      "mean": 22.180966219768667,
+      "sample_std": 18.34605629568159
+    },
+    "fSize:": {
+      "missing": 0,
+      "min": 1.9413,
+      "max": 5.3233,
+      "mean": 2.825016961093586,
+      "sample_std": 0.4725986486893078
+    },
+    "fConc:": {
+      "missing": 0,
+      "min": 0.0131,
+      "max": 0.893,
+      "mean": 0.38032707150368034,
+      "sample_std": 0.18281314722123715
+    },
+    "fConc1:": {
+      "missing": 0,
+      "min": 0.0003,
+      "max": 0.6752,
+      "mean": 0.21465713459516297,
+      "sample_std": 0.11051079890195785
+    },
+    "fAsym:": {
+      "missing": 0,
+      "min": -457.9161,
+      "max": 575.2407,
+      "mean": -4.331745157728706,
+      "sample_std": 59.20606198471529
+    },
+    "fM3Long:": {
+      "missing": 0,
+      "min": -331.78,
+      "max": 238.321,
+      "mean": 10.545544815983176,
+      "sample_std": 51.00011801388582
+    },
+    "fM3Trans:": {
+      "missing": 0,
+      "min": -205.8947,
+      "max": 179.851,
+      "mean": 0.2497259568874869,
+      "sample_std": 20.827438947228178
+    },
+    "fAlpha:": {
+      "missing": 0,
+      "min": 0.0,
+      "max": 90.0,
+      "mean": 27.645706677181913,
+      "sample_std": 26.103620510358294
+    },
+    "fDist:": {
+      "missing": 0,
+      "min": 1.2826,
+      "max": 495.561,
+      "mean": 193.81802646687697,
+      "sample_std": 74.73178696313758
+    }
+  }
+}

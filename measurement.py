@@ -16,6 +16,64 @@ from codecarbon import OfflineEmissionsTracker
 T = TypeVar("T")
 MIB = 1024**2
 RSS_SAMPLE_SECONDS = 0.005
+JOULES_PER_KWH = 3_600_000
+M4_METHOD = "CodeCarbon process CPU load (Apple M4, 20 W reference) + RAM model"
+AUTO_METHOD = "CodeCarbon process mode; automatic hardware selection"
+TASK_SUFFIX = "; isolated task energy estimate"
+
+
+def validate_phase_energy(row, phase):
+    """Validate a raw numeric or CSV row, including legacy tracker records."""
+    if phase not in {"train", "inference"}:
+        raise ValueError(f"Unknown phase: {phase}")
+
+    def number(field):
+        key = f"{phase}_{field}"
+        try:
+            value = float(row[key])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"Missing or invalid {key}") from error
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"Invalid {key}: {value}")
+        return value
+
+    method = row.get(f"{phase}_energy_method")
+    if method not in {M4_METHOD, AUTO_METHOD, M4_METHOD + TASK_SUFFIX, AUTO_METHOD + TASK_SUFFIX}:
+        raise ValueError(f"Unknown {phase} energy method: {method}")
+    calls = number("batch_calls")
+    batch_time = number("batch_seconds")
+    tracker_time = number("tracker_seconds")
+    total = number("batch_energy_kwh")
+    cpu = number("batch_cpu_energy_kwh")
+    ram = number("batch_ram_energy_kwh")
+    gpu = number("batch_gpu_energy_kwh")
+    if not calls.is_integer() or calls < 1 or min(batch_time, cpu, ram) <= 0:
+        raise ValueError(f"Invalid {phase} calls, time, or component energy")
+    if tracker_time < batch_time or not math.isclose(total, cpu + ram + gpu):
+        raise ValueError(f"Inconsistent {phase} tracker duration or component energy sum")
+    if not math.isclose(total, number("energy_kwh") * calls):
+        raise ValueError(f"Inconsistent {phase} per-call energy")
+
+    m4 = method.startswith(M4_METHOD)
+    # In 3.3.2 the ARM RAM model is exactly 3 W through 16 GiB. The
+    # configured workers have no children. Historical CSVs lack a power field.
+    small_m4 = m4 and number("peak_rss_mib") <= 16 * 1024
+    window = tracker_time
+    watts = 3.0 if small_m4 else None
+    if method.endswith(TASK_SUFFIX):
+        window = number("tracker_window_seconds")
+        watts = number("ram_power_w")
+        if window < tracker_time or watts <= 0 or (small_m4 and not math.isclose(watts, 3.0)):
+            raise ValueError(f"Inconsistent {phase} task duration or RAM model power")
+        # One RAM integration spans the complete operation, inside the outer
+        # start_task/stop_task bracket. Task.duration excludes start snapshot setup.
+        if ram * JOULES_PER_KWH < watts * batch_time * (1 - 1e-9):
+            raise ValueError(f"{phase} RAM energy does not cover the operation")
+    if watts is not None and ram * JOULES_PER_KWH > watts * window * (1 + 1e-9):
+        raise ValueError(f"{phase} RAM energy implies {ram * JOULES_PER_KWH / window:.3f} W "
+                         f"above the {watts:g} W model")
+    if m4 and (gpu != 0 or cpu * JOULES_PER_KWH > 20 * window * (1 + 1e-9)):
+        raise ValueError(f"Inconsistent {phase} M4 CPU/GPU energy")
 
 
 class _PeakRSS:
@@ -82,7 +140,11 @@ def measure_phase(
         log_level="error",
         measure_power_secs=1,
     )
-    tracker.start()
+    # Pure task mode keeps 1 s power sampling and integrates energy once, in
+    # stop_task. In 3.3.2 stop() can overlap an already running energy timer.
+    # Capture the outer bracket independently of CodeCarbon's task timer.
+    tracker_start = perf_counter()
+    tracker.start_task(phase)
     try:
         with _PeakRSS() as rss:
             calls = 0
@@ -98,19 +160,17 @@ def measure_phase(
                 del result
             cpu_seconds = process_time() - cpu_start
     finally:
-        tracker.stop()  # Its return value is kg CO2e. Use the kWh field below.
+        data = tracker.stop_task(phase)
+        tracker_window = perf_counter() - tracker_start
 
-    data = tracker.final_emissions_data
     if data is None or not all(
         math.isfinite(value) and value > 0
         for value in (data.energy_consumed, data.cpu_energy)
     ):
         raise RuntimeError(f"CodeCarbon could not estimate electricity for {phase}")
 
-    method = "CodeCarbon process mode; automatic hardware selection"
-    if reference_watts is not None:
-        method = "CodeCarbon process CPU load (Apple M4, 20 W reference) + RAM model"
-    return result, {
+    method = M4_METHOD if reference_watts is not None else AUTO_METHOD
+    stats = {
         "seconds": elapsed / calls,
         "cpu_seconds": cpu_seconds / calls,
         "peak_rss_mib": rss.peak / MIB,
@@ -123,8 +183,12 @@ def measure_phase(
         "batch_ram_energy_kwh": data.ram_energy,
         "batch_gpu_energy_kwh": data.gpu_energy,
         "tracker_seconds": data.duration,
-        "energy_method": method,
+        "tracker_window_seconds": tracker_window,
+        "ram_power_w": data.ram_power,
+        "energy_method": method + TASK_SUFFIX,
     }
+    validate_phase_energy({f"{phase}_{name}": value for name, value in stats.items()}, phase)
+    return result, stats
 
 
 def verify_peak_rss() -> dict:

@@ -1,0 +1,28 @@
+{
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "cpu": "Apple M4",
+  "physical_cores": 10,
+  "logical_cores": 10,
+  "ram_bytes": 17179869184,
+  "training_device": "CPU",
+  "gpu_used": false,
+  "threads_per_model": 1,
+  "python": "3.13.13",
+  "packages": {
+    "scikit-learn": "1.9.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "psutil": "7.2.2",
+    "codecarbon": "3.3.2",
+    "threadpoolctl": "3.8.0"
+  },
+  "source_sha256": {
+    "config.toml": "bdbdd75a3060162cd4586e213fca48eee77bc969d22f308dfc93a6ffb859dddb",
+    "dataset.py": "4974aabb5cbeccbdac95ecec86fe9765f857c57958ab32e76b6c63912d68c3c4",
+    "models.py": "84d2b605cc2be028ce1322f8c4a32fa72a51fdd4bbf2529ad572ea57ac03215b",
+    "experiments.py": "bf9776a4214b1c9fd14106918c4e371b15b78209cd4d88b1f646ea8018f708de",
+    "measurement.py": "cc947a00ef502e2e19b29ab70a1657a3a9ccec9b836ab33f8a865d18c421bc46",
+    "main.py": "f6f99fc9cdafa219f3a2d1a6dcd38def25881664a6fced07b8f2430b0f8710ad"
+  }
+}
