@@ -29,8 +29,10 @@ Her tekrar sınıf oranını koruyan bir %80 eğitim / %20 test bölmesiyle baş
 
 ## 2. Üç modeli aynı veride çalıştır
 
+Bu adım isteğe bağlıdır. Teslim edilen baseline kaydını koruyarak yeni bir örnek almak için ayrı bir çıktı klasörü kullan.
+
 ```sh
-python main.py baseline
+python main.py baseline --output results/tekrar
 ```
 
 Bu adım 42 tohumuyla eğitim havuzunun tamamını kullanır. [İlk karşılaştırma](results/baseline.csv) her modelin bir eğitim ve bir tahmin çağrısını, test metriklerini ve hata matrisini içerir. Eğitim süresi modelin kurulmasını ve varsa ölçekleyicinin eğitimini kapsar. Tahmin süresi, eğitilmiş modelin 3.804 olayın tamamı için tahmin üretme süresidir.
@@ -48,8 +50,8 @@ Pozitif sınıf gama sinyalidir (`g`). **Accuracy** bütün test olaylarında do
 ## 3. Kaynak ölçümünü ve 75 koşumu çalıştır
 
 ```sh
-python main.py run
-python main.py verify
+python main.py run --output results/tekrar
+python main.py verify --output results/tekrar
 ```
 
 Her tohumda üç model beş eğitim büyüklüğünde çalışır. Koşum sırası sabit bir tohumla karıştırılır. Her koşum ayrı bir Python sürecinde, aynı bilgisayarda, CPU üzerinde ve model başına tek hesaplama iş parçacığıyla yürür. [Ham sonuçlarda](results/raw_results.csv) her satır bir model, bir eğitim yüzdesi ve bir tohuma karşılık gelir. Aşama 2’deki üç ön koşum bu 75 satıra dahil edilmez.
@@ -91,3 +93,15 @@ python main.py verify --output results/tekrar
 Eski satır bazlı bölmeyle alınan 75 ölçüm, baseline, ortam ve bellek kontrolü [önceki sonuç arşivinde](results/archive/before-group-split/) korunur. Arşiv manifestinde dosya özetleri ve kaynak Git sürümü yer alır. Eski CodeCarbon yöntemiyle iki KNN eğitim kaydı 3 W RAM modelini aşıyordu. Kontrollü testte periyodik enerji hesabı ile kapanış hesabı çakıştığında aynı zaman aralığı iki kez toplandı. Eski koşumlarda zamanlayıcının işlem izi bulunmadığı için bu iki kaydın kesin tetikleyicisi belirlenemedi.
 
 Regresyon testleri için `python -m unittest discover -s tests -v` komutunu kullan.
+
+
+## 5. Mevcut CSV’lerden rapor grafiklerini üret
+
+```sh
+python -m pip install matplotlib==3.11.2
+python reporting/plot_results.py --results results --output figures
+```
+
+Bu komut altı PNG üretir ve model eğitimi yapmaz. Süre, pik RSS, enerji ve
+başarı ölçülerinde özet CSV’yi kullanır. ΔRSS ve pickle boyutu istatistiklerini
+ham satırlardan hesaplar. Şekil 5, tam eğitim havuzunda F1 ile eğitim ve tahmin için tahmini enerji, süre ve bellek maliyetini karşılaştırır. Times New Roman sistemde kuruluysa kullanılır.
