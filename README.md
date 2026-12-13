@@ -1,19 +1,31 @@
 # CSE303 · MAGIC Telescope sınıflandırma deneyi
 
-Bu deney, aynı teleskop olaylarını sınıflandırırken Logistic Regression, KNN ve Random Forest’ın eğitim süresi, tahmin süresi, bellek kullanımı, tahmini enerji tüketimi ve başarısının eğitim kümesi büyüdükçe nasıl değiştiğini ölçer.
+Bu deney, aynı teleskop olaylarını sınıflandırırken Logistic Regression, KNN ve Random Forest’ın eğitim süresi, tahmin süresi, bellek kullanımı, tahmini enerji tüketimi ve başarısının eğitim kümesi büyüdükçe nasıl değiştiğini ölçer. Depo, “Comparative Analysis of Machine Learning Classifiers: Time, Memory, Energy, and Predictive Performance on the MAGIC Gamma Telescope Dataset” başlıklı CSE303 dönem projesi raporunun kodunu ve raporda kullanılan 75 koşumun kayıtlı sonuçlarını içerir.
+
+| Dosya veya klasör | İçerik |
+|---|---|
+| `main.py` | Komut satırı girişi (`prepare`, `baseline`, `run`, `verify`, `summary`); koşum sırası ve sonuç doğrulaması |
+| `dataset.py` | Veriyi indirir, sağlama toplamını denetler ve grup bazlı bölmeleri üretir |
+| `models.py`, `config.toml` | Üç modelin sabit ayarları, tohumlar ve ölçüm penceresi |
+| `measurement.py`, `experiments.py` | Faz bazında süre, bellek ve enerji ölçümü; tek bir koşumun yürütülmesi |
+| `summary.py` | Tekrarlar arası ortalama ve örnek standart sapma |
+| `reporting/plot_results.py` | Rapordaki altı şekli kayıtlı CSV’lerden üretir |
+| `results/` | 75 koşumun ham satırları, özet, baseline, ortam ve bellek kontrolü kayıtları |
+| `tests/` | Bölme, enerji hesabı, modeller, çalıştırıcı ve özet için regresyon testleri |
 
 ## 1. Ortamı kur ve veriyi incele
 
-Python 3.13 ile proje klasöründe çalış. Aşağıdaki komutlar macOS ve Linux içindir. İlk kurulum ve veri indirme internet bağlantısı gerektirir.
+Python 3.13 ile proje klasöründe çalış. Aşağıdaki komutlar macOS ve Linux içindir. İlk kurulum ve veri indirme internet bağlantısı gerektirir. Veri dosyası depoda tutulmaz; ilk kullanımda OpenML’den `data/` klasörüne indirilir.
 
 ```sh
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python main.py prepare
+python main.py verify
 ```
 
-Bu bilgisayarda `.venv` hazır. Yeni bir terminal açtığında `source .venv/bin/activate` ile onu etkinleştirebilirsin.
+`verify` kayıtlı 75 koşumu denetler ve ölçüm başlatmaz. Beklenen son satır: `Doğrulandı: 75 benzersiz koşum, bağımsız bölmeler, metrikler ve iki ölçüm penceresi.`
 
 **İlk kontrol.** [Veri profilinde](results/dataset_profile.json) 19.020 kayıt, 10 sayısal özellik, 12.332 gama olayı (`g`), 6.688 hadron olayı (`h`) ve sıfır eksik değer görmelisin. Veri, Monte Carlo benzetimiyle üretilmiş teleskop olaylarından oluşur. Model, her olayın sayısal görüntü özelliklerinden gama sinyali olup olmadığını tahmin eder. OpenML dosyasındaki `class:` hedef sütunudur. Kayıt kimliği `ID` girdilerden çıkarılır. İndirme sırasında sabitlenen MD5 özeti kontrol edilir. [OpenML veri seti 1120, sürüm 1](https://www.openml.org/d/1120) · [UCI veri açıklaması](https://archive.ics.uci.edu/dataset/159/magic+gamma+telescope)
 
@@ -49,6 +61,8 @@ Pozitif sınıf gama sinyalidir (`g`). **Accuracy** bütün test olaylarında do
 
 ## 3. Kaynak ölçümünü ve 75 koşumu çalıştır
 
+Bu adım da isteğe bağlıdır ve 75 koşumu baştan ölçer. Komutlar, kayıtlı sonuçların üzerine yazmamak için ayrı bir çıktı klasörü kullanır.
+
 ```sh
 python main.py run --output results/tekrar
 python main.py verify --output results/tekrar
@@ -77,12 +91,7 @@ Bu makinede CodeCarbon 3.3.2, Apple M4 için 20 W katalog değerini sürecin kul
 
 Yıldızlı sütunların her biri `train_` ve `inference_` önekiyle ayrı kaydedilir. Başarılı koşumdan sonra ham CSV ve özet güncellenir. İşçi veya ölçüm doğrulaması hata verirse çalıştırıcı durur. Çıktı klasöründeki `failures.jsonl` dosyasına UTC zaman damgası, model, tohum, eğitim yüzdesi, koşum türü, hata türü ve mesaj yazılır. Aynı komut aynı ortamda eksik koşumlardan devam eder. Başarılı tekrarlar önceki hata kayıtlarını korur.
 
-`verify`, beklenen her birleşimin bir kez bulunduğunu, eğitim ve testte ortak özellik grubu olmadığını, sabit test kümesini, hata matrisinden hesaplanan metrikleri ve iki fazın ölçümlerini denetler. Enerji kontrolü, bileşenlerin toplamını, çağrı sayısıyla normalizasyonu ve RAM model gücüyle tutarlı süre sınırlarını içerir. Özet dosyasının içeriği de ham satırlardan yeniden hesaplanır. Mevcut sonuçları koruyarak yeni ölçümler almak için iki komutta da yeni bir klasör belirt.
-
-```sh
-python main.py run --output results/tekrar
-python main.py verify --output results/tekrar
-```
+`verify`, beklenen her birleşimin bir kez bulunduğunu, eğitim ve testte ortak özellik grubu olmadığını, sabit test kümesini, hata matrisinden hesaplanan metrikleri ve iki fazın ölçümlerini denetler. Enerji kontrolü, bileşenlerin toplamını, çağrı sayısıyla normalizasyonu ve RAM model gücüyle tutarlı süre sınırlarını içerir. Özet dosyasının içeriği de ham satırlardan yeniden hesaplanır.
 
 ## 4. Tekrarlar arası istatistikler
 
@@ -93,7 +102,6 @@ python main.py verify --output results/tekrar
 Eski satır bazlı bölmeyle alınan 75 ölçüm, baseline, ortam ve bellek kontrolü [önceki sonuç arşivinde](results/archive/before-group-split/) korunur. Arşiv manifestinde dosya özetleri ve kaynak Git sürümü yer alır. Eski CodeCarbon yöntemiyle iki KNN eğitim kaydı 3 W RAM modelini aşıyordu. Kontrollü testte periyodik enerji hesabı ile kapanış hesabı çakıştığında aynı zaman aralığı iki kez toplandı. Eski koşumlarda zamanlayıcının işlem izi bulunmadığı için bu iki kaydın kesin tetikleyicisi belirlenemedi.
 
 Regresyon testleri için `python -m unittest discover -s tests -v` komutunu kullan.
-
 
 ## 5. Mevcut CSV’lerden rapor grafiklerini üret
 
